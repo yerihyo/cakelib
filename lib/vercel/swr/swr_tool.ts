@@ -142,15 +142,29 @@ export default class SwrTool {
   //   };
   // }
 
+  /**
+   * SWR 결과에서 `data`·`mutate` 만 바꾼 view. **나머지(`error`·`isValidating`·`isLoading`·`size`…)는 원본의 속성을 그대로 옮긴다** —
+   * getter 는 getter 로 옮겨져서, 실제로 읽을 때만 원본을 읽는다.
+   *
+   * 왜: SWR 은 «읽힌 값만» 지켜본다(stateDependencies). 예전처럼 `{...swr, data}` 로 펼치면 펼치는 순간 getter 가 전부 불려
+   * `isValidating` 까지 지켜보게 되고, 데이터가 그대로여도 재검증의 «시작·끝» 마다 그 화면 전체가 두 번씩 다시 그려졌다
+   * (2026-11-20, 상품목록: 창으로 돌아오면 조회 11건 × 2 = 다시 그리기 17번, dev 에서 약 4초 멈춤).
+   * SWR 의 getter 는 `this` 가 아니라 closure 로 값을 돌려주므로 descriptor 를 옮겨도 그대로 동작한다.
+   */
+  static swr2view<O>(swr:SWRResponse<any>, data:O, mutate:any): SWRResponse<O> {
+    const descs: PropertyDescriptorMap = swr == null ? {} : Object.getOwnPropertyDescriptors(swr);
+    delete descs.data;
+    delete descs.mutate;
+    const out: any = { data, mutate };
+    Object.defineProperties(out, descs);
+    return out;
+  }
+
   static swr2postprocessed<I,O>(
     swr:SWRResponse<I>,
     data2processed:(i:I) => O,
   ): SWRResponse<O>{
-    return {
-      ...swr,
-      data:data2processed(swr.data),
-      mutate: () => swr?.mutate?.()?.then(data2processed), // works only with no parameters
-    };
+    return SwrTool.swr2view(swr, data2processed(swr?.data), () => swr?.mutate?.()?.then(data2processed)); // mutate: works only with no parameters
   }
 
   static codec_list2one = <T>() => ({ decode: (l:T[]) => ArrayTool.l2one(l), encode: (t:T) => ArrayTool.one2l(t) });
@@ -196,11 +210,7 @@ export default class SwrTool {
       const c_out = decode(p_out);
       return c_out;
     }
-    return {
-      ...swr,
-      data:c_prev,
-      mutate: mutate_out,
-    };
+    return SwrTool.swr2view(swr, c_prev, mutate_out);
   }
 
   /**
@@ -336,7 +346,20 @@ export default class SwrTool {
   static swr_state2cmp = (swr:SWRResponse, state:string) => Swrstate.pair2cmp(SwrTool.swr2state(swr), state);
   static swr_state2gte = CmpTool.f_cmp2f_gte(SwrTool.swr_state2cmp,)
   static swr2gte_validating_hasdata = (swr:SWRResponse) => SwrTool.swr_state2gte(swr, Swrstate.VALIDATING_HASDATA.value)
-  static swr2is_data_ready = SwrTool.swr2gte_validating_hasdata;
+  /**
+   * `swr2gte_validating_hasdata` 와 **같은 판정**이되, `isValidating` 은 정말 필요할 때(아직 data 가 없고 로딩 중도 아닐 때)만 읽는다.
+   * 판정에 쓰지 않는 `isValidating` 을 읽으면 SWR 이 그것을 지켜보게 되어, 재검증마다 화면이 두 번씩 다시 그려진다 ([[swr2view]] 참조).
+   * 상태 순서(Swrstate): data 가 있으면 VALIDATING_HASDATA·LOADING_HASDATA·VALIDATED 중 하나라 모두 «준비됨» 이고,
+   * data 가 없을 때만 VALIDATED(키가 없어 조회 안 함 = 준비됨)와 VALIDATING_NODATA(조회 중)를 `isValidating` 으로 가른다.
+   */
+  static swr2is_data_ready = (swr:SWRResponse):boolean => {
+    if (swr == null) return SwrTool.swr2gte_validating_hasdata(swr);
+    if (swr.error) return false;
+    const is_data_yetinit = swr.data === undefined || (SwrTool.swr2is_swrinfinite(swr) && swr.data == null);
+    if (swr.isLoading) return !is_data_yetinit;
+    if (!is_data_yetinit) return true;
+    return !swr.isValidating;
+  };
 
   // should change name to has_showabledata
   static swr2is_data_ready_original = (swr:SWRResponse):boolean => {
@@ -411,10 +434,7 @@ export default class SwrTool {
     const ref = React.useRef(swr?.data);
     if (swr?.data !== undefined){ ref.current = swr.data; }
 
-    return {
-      ...swr,
-      data:ref.current,
-    };
+    return SwrTool.swr2view(swr, ref.current, swr?.mutate);
   }
 
   // static f_data2f_swr_blocking = <T>(
