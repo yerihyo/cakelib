@@ -88,3 +88,50 @@ describe("SwrTool.swr2codeced — mutate 인자 개수", () => {
     expect(calls[0][0]).toEqual([{ key: "a" }, { key: "b" }]);
   });
 });
+
+/*
+ * ③ **안 읽은 상태는 지켜보지 않는다** (2026-11-20). SWR 은 getter 가 불린 값만 지켜보고 그 값이 바뀔 때 다시 그린다.
+ *    view 를 만들 때 `{...swr}` 로 펼치면 `isValidating` 까지 불려, 데이터가 그대로여도 재검증마다 화면이 두 번 다시 그려졌다.
+ */
+const swr2spy = (state: { data?: any; error?: any; isValidating?: boolean; isLoading?: boolean; size?: number }) => {
+  const read: string[] = [];
+  const swr: any = { mutate: jest.fn(async () => state.data) };
+  for (const k of ["data", "error", "isValidating", "isLoading"] as const) Object.defineProperty(swr, k, { enumerable: true, get: () => { read.push(k); return state[k]; } });
+  if (state.size != null) swr.size = state.size;
+  return { swr: swr as SWRResponse<any>, read };
+};
+
+describe("SwrTool.swr2view — 펼치지 않고 읽을 때만 읽는다", () => {
+  it("swr2codeced·swr2postprocessed 는 data 만 읽고, isValidating 은 view 에서 읽을 때 원본을 읽는다", () => {
+    const { swr, read } = swr2spy({ data: [{ key: "a" }], isValidating: true, isLoading: false });
+    const v1 = SwrTool.swr2codeced(swr, { decode: (l: Doc[]) => l?.length, encode: (n: number) => [] });
+    const v2 = SwrTool.swr2postprocessed(v1, (n) => n * 10);
+    expect(read).toEqual(["data"]); // v1.data 는 이미 값이라 v2 는 원본을 다시 읽지 않는다
+    expect(v2.data).toBe(10);
+    expect(v2.isValidating).toBe(true);
+    expect(read).toEqual(["data", "isValidating"]);
+  });
+
+  it("useSWRInfinite 의 size 같은 다른 속성도 옮긴다 (swr2is_swrinfinite 가 본다)", () => {
+    const { swr } = swr2spy({ data: [], size: 2 });
+    expect(SwrTool.swr2is_swrinfinite(SwrTool.swr2postprocessed(swr, (x) => x))).toBe(true);
+  });
+});
+
+describe("SwrTool.swr2is_data_ready — 옛 판정(swr2gte_validating_hasdata)과 같고, 필요 없으면 isValidating 을 안 읽는다", () => {
+  const datas = [undefined, null, [], [{ key: "a" }]];
+  const bools = [false, true];
+  it("모든 조합에서 옛 판정과 같다", () => {
+    for (const data of datas) for (const error of [undefined, new Error("x")]) for (const isValidating of bools) for (const isLoading of bools) for (const size of [undefined, 1]) {
+      const a = SwrTool.swr2is_data_ready(swr2spy({ data, error, isValidating, isLoading, size }).swr);
+      const b = SwrTool.swr2gte_validating_hasdata(swr2spy({ data, error, isValidating, isLoading, size }).swr);
+      expect({ data, error: !!error, isValidating, isLoading, size, ready: a }).toEqual({ data, error: !!error, isValidating, isLoading, size, ready: b });
+    }
+  });
+
+  it("data 가 있으면 isValidating 을 읽지 않는다", () => {
+    const { swr, read } = swr2spy({ data: [{ key: "a" }], isValidating: true, isLoading: false });
+    expect(SwrTool.swr2is_data_ready(swr)).toBe(true);
+    expect(read).not.toContain("isValidating");
+  });
+});
