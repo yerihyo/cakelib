@@ -50,6 +50,16 @@ describe_dst("DateTool day8 산술은 24시간이 아니라 **달력** 기준이
     expect(day8s[29]).toBe(20261130);
   });
 
+  /*
+   * 2026-11-29: 근태표 「유급」 칸이 30.0416… 으로 나왔다. `day8span2days` 가 두 날짜를 **로컬 자정**의 epoch 로
+   * 바꿔 뺐기 때문에 서머타임 해제 1시간이 끼어 11월이 30 + 1/24 일이 됐다.
+   */
+  test("`day8span2days` 는 서머타임이 낀 달도 정수 일수다", () => {
+    expect(DateTool.day8span2days([20261101, 20261201])).toBe(30); // 해제 (25시간짜리 날)
+    expect(DateTool.day8span2days([20260301, 20260401])).toBe(31); // 시작 (23시간짜리 날)
+    expect(DateTool.day8span2days([20261201, 20261101])).toBe(-30);
+  });
+
   test("한 해 열두 달이 전부 제 길이로 나온다", () => {
     const lengths = Array.from({ length: 12 }, (_, i) =>
       DateTool.day8span2day8s(DateTool.yearmonth2day8span(202601 + i)).length,

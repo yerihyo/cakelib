@@ -446,14 +446,19 @@ export default class DateTool {
 
 
   static _day82epoch = lodash.flow(DateTool._day82date_midnight, DateTool.date2epoch);
+  /**
+   * 두 day8 사이의 **달력 날짜 수** (to − from). 시간대를 타지 않는다.
+   *
+   * 예전엔 두 날짜를 **실행 기기의 로컬 자정** epoch 로 바꿔 ÷86400 했다 — 서머타임 지역에서는 그 사이 1시간이 끼어
+   * 11월이 30.0416… 일이 됐다 (2026-11-29, 근태표 「유급」 칸). day8 은 이미 달력 날짜라 시간대가 필요 없으므로
+   * `Date.UTC` (오프셋·서머타임 없음) 로 날짜끼리 뺀다.
+   */
   static day8span2days = (day8span:Pair<number>):number => {
-    const cls = DateTool;
-
     if(day8span[0] == null) return Infinity;
     if(day8span[1] == null) return Infinity;
 
-    const secs = MathTool.sub(cls._day82epoch(day8span[1]), cls._day82epoch(day8span[0]));
-    return MathTool.div(secs, 86400);
+    const day82utcms = (v: number): number => Date.UTC(Math.floor(v / 10000), Math.floor(v % 10000 / 100) - 1, v % 100);
+    return (day82utcms(day8span[1]) - day82utcms(day8span[0])) / 86400000;
   }
 
   static date2iso = function (d: Date): string {
