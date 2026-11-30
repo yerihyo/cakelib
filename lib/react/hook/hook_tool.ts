@@ -510,6 +510,26 @@ export default class HookTool{
     }
   }
 
+  /**
+   * 정수 ↔ 천 단위 쉼표 문자열 (`500000` ↔ `"500,000"`) — 금액 입력칸용.
+   * - 값이 없으면(`null`/`undefined`) 빈 칸 `""`, 빈 칸은 `undefined` 로 돌려준다 — 0 으로 채우지 않는다(«아직 안 적음» ≠ «0원»).
+   * - 입력의 숫자 아닌 글자(쉼표·«원»·공백)는 버린다. **음수·소수는 받지 않는다** — 금액칸 전용이다.
+   * - 같은 수를 다시 적으면 이전 값을 그대로 돌려준다(참조 유지).
+   */
+  static codec_int2commastr = ():Hookcodec<number|undefined,string> => {
+    const decode = (x:number|undefined):string =>
+      x == null ? "" : String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return {
+      decode,
+      encode: (c:string, p_prev:number|undefined):number|undefined => {
+        const digits = (c ?? "").replace(/[^\d]/g, "");
+        if(digits === ""){ return undefined; }
+        const n = Number(digits);
+        return n === p_prev ? p_prev : n;
+      },
+    }
+  }
+
   static codec_stringify = <X=any,>():Hookcodec<X,string> => {
     const decode = (x:X) => JsonTool.encode(x);
     return {
