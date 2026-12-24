@@ -541,6 +541,26 @@ export default class UrlTool{
    *  - 문장 끝 구두점(`.`·`,`·`)` 등)은 링크에서 빼 다음 글 조각으로 돌린다 — «…/abc.» 의 마침표가 주소가 되지 않게.
    * null 은 null 그대로(빈 배열로 뭉개지 않는다).
    */
+  /**
+   * 사람이 적은 주소를 `href` 로 그려도 되면 그 주소, 아니면 **undefined**(링크를 그리지 않는다).
+   *  - 받는 꼴: `http:`·`https:`·`mailto:`·`tel:` 절대 주소, 사이트 안 경로(`/…`, 단 `//…`·`/\…` 는 다른 사이트라 거부)
+   *  - `javascript:`·`data:`·`vbscript:` 등은 눌렀을 때 스크립트가 돈다(XSS). 제어문자(탭·줄바꿈)를 끼운 우회도 거부.
+   *  - 그릴 때와 저장할 때 같은 함수로 본다 (2026-12-24 보안 점검).
+   */
+  static url2href_safe = (url: unknown): string | undefined => {
+    if (typeof url !== "string") return undefined;
+    const trimmed = url.trim();
+    if (trimmed.length === 0) return undefined;
+    if (/[\u0000-\u001f\u007f]/.test(trimmed)) return undefined;
+    if (trimmed.startsWith("/")) return trimmed.startsWith("//") || trimmed.startsWith("/\\") ? undefined : trimmed;
+    try {
+      const protocol = new URL(trimmed).protocol;
+      return ["http:", "https:", "mailto:", "tel:"].includes(protocol) ? trimmed : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
   static text2segments_url = (text?: string): { text: string; url?: string }[] | undefined => {
     if (text == null) return undefined;
     const out: { text: string; url?: string }[] = [];
