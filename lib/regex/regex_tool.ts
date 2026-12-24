@@ -40,12 +40,16 @@ export default class RegexTool{
     return r == null ? undefined : r.index + r[0].length;
   }
 
+  // 이메일 모양 — 느슨한 기준(공백·@ 없는 local @ 점이 하나 이상이고 끝자리 2자 이상인 domain) 하나로 통일 (2026-12-24 사용자 결정).
+  //   끝자리(TLD)는 실제로 모두 2자 이상이라 `a@b.c` 는 거절한다(같은 날 사용자 지적). 한글 끝자리(`.한국`)는 받는다.
+  //   옛 엄격 기준(RFC local + 영문 TLD 2자 이상)은 직원·거래처 화면이 느슨하게 받아 저장한 주소(`홍@회사.한국` 등)를
+  //   매직링크 로그인에서 거절했다. 정규화(trim·소문자)는 EmailTool 몫 — 여기는 모양만 본다(trim 하지 않는다).
   static pattern_email(){
-    return /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   }
 
-  static string2is_email = (x:string):boolean => RegexTool.pattern_email().test(x);
-  // return /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/.test(x);
+  // 문자열이 아니면 false — `{$ne:""}` 같은 객체를 질의에 넣지 않게.
+  static string2is_email = (x: unknown): boolean => typeof x === "string" && RegexTool.pattern_email().test(x);
 
   // 사용자 입력을 regex literal 로 안전하게 박을 때. ex) mongo $regex 에 그대로 쓰지 말고 escape.
   static str2escaped = (s: string): string =>

@@ -739,6 +739,16 @@ export default class SpanTool {
     return Math.max(pivot - span[1], Number.EPSILON);
   }
 
+  /**
+   * 숫자 구간 `[a0, a1)` 와 `[b0, b1)` 가 겹치나 — null 경계는 무한(열림).
+   * 빈 구간(`[5,5]`)·뒤집힌 구간은 어떤 구간과도 겹치지 않는다(`max(시작) < min(끝)`).
+   */
+  static spans2is_overlapping_numeric = (a: Pair<number>, b: Pair<number>): boolean => {
+    const lo = Math.max(a?.[0] ?? -Infinity, b?.[0] ?? -Infinity);
+    const hi = Math.min(a?.[1] ?? Infinity, b?.[1] ?? Infinity);
+    return lo < hi;
+  };
+
   static spans2indexes_nonoverlapping(spans: [number, number][]): number[] {
     if (!spans) { return undefined; }
 
