@@ -518,7 +518,7 @@ export default class HookTool{
    */
   static codec_int2commastr = ():Hookcodec<number|undefined,string> => {
     const decode = (x:number|undefined):string =>
-      x == null ? "" : String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      x == null ? "" : NumberTool.number2delim_inserted(x, ",");  // 입력칸 codec — 빈 값은 빈 칸("")
     return {
       decode,
       encode: (c:string, p_prev:number|undefined):number|undefined => {

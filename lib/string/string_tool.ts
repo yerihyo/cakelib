@@ -236,6 +236,12 @@ export default class StringTool {
     return !NativeTool.is_null_or_undefined(s) ? s.toLowerCase() : undefined;
   }
 
+  /**
+   * 모든 공백(띄어쓰기·탭·줄바꿈)을 빼고 소문자로 — 이름 비교용 정규화(«OO 농원» == «oo농원»).
+   * null/undefined 는 undefined 그대로 (빈 문자열로 바꿀지는 부르는 쪽이 정한다).
+   */
+  static str2spaceless_lower = (s: string): string => s == null ? undefined : s.replace(/\s+/g, "").toLowerCase();
+
   static str2split(delim: string, s: string): string[] {
     if (!s) { return undefined; }
     if (!delim) { return undefined; }

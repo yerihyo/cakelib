@@ -17,6 +17,14 @@ export default class HtmlTool{
     return <React.Fragment key={`${key}`}>{node}</React.Fragment>;
   }
 
+  static ESCAPE_TABLE: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+
+  /**
+   * HTML(·XML/SVG) 본문·속성에 넣기 전 escape — `& < > " '` 다섯 글자. 따옴표 종류와 상관없이 속성 안에서도 안전하다.
+   * null/undefined 는 `""` — 템플릿 문자열 보간용이라 «undefined» 글자가 찍히지 않게 한다(빈 값 문구가 필요하면 부르는 쪽이 escape 전에 정한다).
+   */
+  static text2escaped = (text: string): string => (text ?? "").replace(/[&<>"']/g, (c) => HtmlTool.ESCAPE_TABLE[c]);
+
   // reference: https://stackoverflow.com/a/66614633
   static blob2download = (blob:Blob, filename:string) => {
     const objectUrl = URL.createObjectURL(blob);
