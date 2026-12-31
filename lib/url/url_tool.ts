@@ -7,6 +7,7 @@ import CsvTool from '../csv/csv_tool';
 import DateTool from '../date/date_tool';
 import { Pair } from '../native/native_tool';
 import ReactTool from '../react/react_tool';
+import CmpTool from "../cmp/CmpTool";
 // const assert = require('assert');
 
 export class UrlsearchparamsTool{
@@ -21,7 +22,7 @@ export class UrlsearchparamsTool{
       throw new Error(`List items must not contain a comma. ${l_invalid?.map(x => `'${x}'`)?.join(delim)}`);
     }
 
-    return ArrayTool.sorted(l).join(delim);
+    return ArrayTool.sorted(l, CmpTool.pair2cmp_default).join(delim);
   }
 
   static str2decommad = (s: string):string[] => s?.split(',');
